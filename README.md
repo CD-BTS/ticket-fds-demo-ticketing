@@ -10,6 +10,8 @@ npm run dev      # http://localhost:5173
 npm run build
 ```
 
+서버 배포(Demo·BTS·AI를 함께 띄우는 Docker Compose 구성)는 [deploy/README.md](deploy/README.md)를 참고합니다.
+
 ## 화면
 | 경로 | 화면 |
 |---|---|
