@@ -119,6 +119,19 @@ class BtsClientContractTests {
         assertThrows(IllegalArgumentException.class,()->new BtsSettings(true,"http://example.com","service","key"));
         assertThrows(IllegalArgumentException.class,()->new BtsSettings(true,"http://127.0.0.1:9999","service",""));
     }
+    @Test void plainHttpIsAllowedOnlyForListedInternalHosts(){
+        // #65: 같은 Docker 네트워크의 BTS 서비스 이름만 http 예외로 둔다. 기본값(빈 목록)은 거부한다.
+        assertThrows(IllegalArgumentException.class,()->new BtsSettings(true,"http://bts:8080","service","key",""));
+        new BtsSettings(true,"http://bts:8080","service","key","bts");
+        new BtsSettings(true,"http://BTS:8080","service","key"," other , bts ");
+        assertThrows(IllegalArgumentException.class,()->new BtsSettings(true,"http://bts-admin:8080","service","key","bts"));
+        // 공개 도메인·IP 리터럴은 예외 목록에 넣을 수 없다.
+        assertThrows(IllegalArgumentException.class,()->new BtsSettings(true,"http://example.com","service","key","example.com"));
+        assertThrows(IllegalArgumentException.class,()->new BtsSettings(true,"http://10.0.0.5:8080","service","key","10.0.0.5"));
+        assertThrows(IllegalArgumentException.class,()->new BtsSettings(false,"","service","","bts:8080"));
+        // https는 목록과 관계없이 허용한다.
+        new BtsSettings(true,"https://bts.example.com","service","key","bts");
+    }
     @Test void connectionRefusedIsRetryable()throws IOException{
         int port;try(var socket=new java.net.ServerSocket(0,0,InetAddress.getByName("127.0.0.1"))){port=socket.getLocalPort();}
         var client=new BtsClient(new BtsSettings(true,"http://127.0.0.1:"+port,"service","test-only"),json);

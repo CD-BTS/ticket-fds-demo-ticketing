@@ -1,0 +1,204 @@
+# ---------------------------------------------------------------
+# CD-BTS 통합 배포 구성 (#65): Demo 티켓팅 + BTS + AI + DB
+#
+#   외부 공개: web(nginx, 80/443)만. Demo 프론트 서빙 + /api → demo-backend
+#   관리자 화면: admin-web, 서버의 127.0.0.1:${ADMIN_PORT}에만 게시(SSH 터널 등으로 접속)
+#   내부망(internal, 외부 통신 없음): bts, ai, MySQL 2개, Redis
+#
+# 준비: deploy/README.md. 비밀값은 deploy/.env에만 둔다(저장소에 커밋하지 않음).
+#   cd deploy && ./generate-secrets.sh <도메인> && docker compose up -d --build
+# ---------------------------------------------------------------
+name: cdbts
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  web:
+    <<: *restart
+    build:
+      context: ../frontend
+    image: cdbts/demo-web:local
+    depends_on:
+      - demo-backend
+    environment:
+      SERVER_NAME: ${SERVER_NAME:?Set SERVER_NAME in deploy/.env}
+      DEMO_API_UPSTREAM: http://demo-backend:8080
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./certs:/etc/nginx/certs:ro
+    networks:
+      edge:
+        # Demo 백엔드의 TRUSTED_PROXIES와 같은 주소다. 바꾸면 둘 다 바꾼다.
+        ipv4_address: 172.30.0.10
+
+  demo-backend:
+    <<: *restart
+    build:
+      context: ../backend
+    image: cdbts/demo-backend:local
+    depends_on:
+      demo-mysql: { condition: service_healthy }
+      demo-redis: { condition: service_healthy }
+    environment:
+      DB_HOST: demo-mysql
+      DB_PORT: "3306"
+      DB_USERNAME: demo_user
+      DB_PASSWORD: ${DEMO_DB_PASSWORD:?}
+      REDIS_HOST: demo-redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+      # 리버스 프록시(web)가 넘긴 X-Forwarded-For만 믿는다(#64).
+      TRUSTED_PROXIES: 172.30.0.10
+      BTS_ENABLED: "true"
+      # 같은 내부망 안의 BTS라 http로 부른다. 이 호스트 이름만 http 예외로 둔다(#65).
+      BTS_BASE_URL: http://bts:8080
+      BTS_ALLOW_INSECURE_HOSTS: bts
+      BTS_SERVICE_ID: demo-ticketing
+      BTS_API_KEY: ${BTS_SERVICE_KEY:?}
+      POLICY_DECISION_MODE: bts
+      # bts 정책이 REQUIRE_CAPTCHA를 내리면 사용자가 풀 수 있어야 한다. disabled로 두면 대기열에 못 들어간다.
+      CAPTCHA_MODE: ${CAPTCHA_MODE:-hcaptcha}
+      HCAPTCHA_SITE_KEY: ${HCAPTCHA_SITE_KEY:-}
+      HCAPTCHA_SECRET: ${HCAPTCHA_SECRET:-}
+      CHECKIN_ENABLED: "true"
+      TICKET_SECRET_KEY: ${TICKET_SECRET_KEY:?}
+      GATE_API_KEY: ${GATE_API_KEY:?}
+      BOOKING_ATTEMPTS_ENABLED: "true"
+      DEMO_JOBS_ENABLED: "true"
+    networks:
+      edge:
+      internal:
+
+  demo-mysql:
+    <<: *restart
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: demo_ticketing_db
+      MYSQL_USER: demo_user
+      MYSQL_PASSWORD: ${DEMO_DB_PASSWORD:?}
+      MYSQL_ROOT_PASSWORD: ${DEMO_DB_ROOT_PASSWORD:?}
+      TZ: UTC
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_as_cs", "--default-time-zone=+00:00"]
+    volumes:
+      - demo_mysql_data:/var/lib/mysql
+      # 빈 볼륨에서 처음 기동할 때만 실행된다. 기존 DB는 deploy/README.md의 마이그레이션 순서를 따른다.
+      # schema.sql은 06(밀리초 시각)이 반영된 상태라 06은 넣지 않는다. 08은 한글이 깨진 기존 DB용이다.
+      - ../backend/db/schema.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
+      - ../backend/db/seed.sql:/docker-entrypoint-initdb.d/20-seed.sql:ro
+      - ../backend/db/02-booking-support.sql:/docker-entrypoint-initdb.d/30-booking-support.sql:ro
+      - ../backend/db/03-seat-concurrency.sql:/docker-entrypoint-initdb.d/40-seat-concurrency.sql:ro
+      - ../backend/db/04-booking-attempts.sql:/docker-entrypoint-initdb.d/50-booking-attempts.sql:ro
+      - ../backend/db/05-ticket-device-binding.sql:/docker-entrypoint-initdb.d/60-ticket-device-binding.sql:ro
+      - ../backend/db/07-checkin-challenges.sql:/docker-entrypoint-initdb.d/70-checkin-challenges.sql:ro
+      - ../backend/db/09-policy-application-outbox.sql:/docker-entrypoint-initdb.d/80-policy-application-outbox.sql:ro
+    healthcheck:
+      # 마지막 초기화 스크립트(09)까지 끝났는지 확인한다.
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h127.0.0.1 -u\"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -N -e \"SELECT 1 FROM information_schema.check_constraints WHERE constraint_schema=DATABASE() AND constraint_name='ck_outbox_type' AND check_clause LIKE '%POLICY_APPLICATION%'\" 2>/dev/null | grep -q 1"]
+      start_period: 60s
+      interval: 5s
+      timeout: 5s
+      retries: 40
+    networks:
+      internal:
+
+  demo-redis:
+    <<: *restart
+    image: redis:7.4-alpine
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+    volumes:
+      - demo_redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      internal:
+
+  bts:
+    <<: *restart
+    build:
+      context: ${ADMIN_REPO:-../../ticket-fds-admin}/backend
+    image: cdbts/bts:local
+    depends_on:
+      bts-mysql: { condition: service_healthy }
+    environment:
+      DB_URL: jdbc:mysql://bts-mysql:3306/fairticket_db?characterEncoding=UTF-8
+      DB_USERNAME: bts_user
+      DB_PASSWORD: ${BTS_DB_PASSWORD:?}
+      # 서비스 키·관리자 키는 SHA-256 해시만 넘긴다. 원문은 Demo(BTS_SERVICE_KEY)와 관리자만 안다.
+      BTS_API_KEY_HASHES: '{"demo-ticketing":"${BTS_SERVICE_KEY_SHA256:?}"}'
+      BTS_ADMIN_API_KEYS: '[{"hash":"${BTS_ADMIN_KEY_SHA256:?}","allServices":true,"services":[]}]'
+      AI_ENABLED: "true"
+      AI_BASE_URL: http://ai:8000
+    networks:
+      internal:
+
+  bts-mysql:
+    <<: *restart
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: fairticket_db
+      MYSQL_USER: bts_user
+      MYSQL_PASSWORD: ${BTS_DB_PASSWORD:?}
+      MYSQL_ROOT_PASSWORD: ${BTS_DB_ROOT_PASSWORD:?}
+      TZ: UTC
+    command: ["--default-time-zone=+00:00", "--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - bts_mysql_data:/var/lib/mysql
+      # 새 DB는 schema.sql만으로 최신 구조가 된다. db/manual/*.sql은 기존 DB용이다.
+      - ${ADMIN_REPO:-../../ticket-fds-admin}/backend/db/schema.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h127.0.0.1 -u\"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -e \"SELECT 1 FROM policy_application LIMIT 1\" >/dev/null 2>&1"]
+      start_period: 60s
+      interval: 5s
+      timeout: 5s
+      retries: 40
+    networks:
+      internal:
+
+  ai:
+    <<: *restart
+    build:
+      context: ${AI_REPO:-../../ticket-fds-ai}
+    image: cdbts/ai:local
+    # AI 서버에는 인증이 없다. 내부망에만 두고 BTS만 호출한다.
+    networks:
+      internal:
+
+  admin-web:
+    <<: *restart
+    build:
+      context: ${ADMIN_REPO:-../../ticket-fds-admin}/frontend
+    image: cdbts/admin-web:local
+    depends_on:
+      - bts
+    environment:
+      BTS_API_UPSTREAM: http://bts:8080
+    ports:
+      # 관리자 화면은 공개하지 않는다. 서버 밖에서는 SSH 터널로 접속한다.
+      - "127.0.0.1:${ADMIN_PORT:-8088}:80"
+    networks:
+      # admin: 127.0.0.1 포트 게시용, internal: BTS 호출용. BTS는 내부망에만 있어 외부로 나가지 않는다.
+      admin:
+      internal:
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+  # 외부로 나가는 경로가 없는 망. demo-backend는 edge로 hCaptcha 검증 API에 나간다.
+  internal:
+    internal: true
+  admin:
+
+volumes:
+  demo_mysql_data:
+  demo_redis_data:
+  bts_mysql_data:

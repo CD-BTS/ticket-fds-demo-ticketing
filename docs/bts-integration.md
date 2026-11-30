@@ -129,9 +129,12 @@ BTS_ENABLED=true이고 DEMO_JOBS_ENABLED=true이면 기동 직후와 BTS_CONCERT
 | BOOKING_ATTEMPTS_ENABLED | true(기본값); attempt 스키마(04)가 없는 기존 DB는 04 적용 전까지 false |
 | DEMO_JOBS_ENABLED | true; 만료 정리·단계 materialize·Outbox 전송 |
 | BTS_ENABLED | false; false이면 이벤트 원천을 보존하고 네트워크 호출하지 않음 |
-| BTS_BASE_URL | 활성 시 필수; HTTPS, 루프백 테스트만 HTTP 허용 |
+| BTS_BASE_URL | 활성 시 필수; HTTPS. HTTP는 루프백과 BTS_ALLOW_INSECURE_HOSTS에 지정한 호스트만 허용 |
+| BTS_ALLOW_INSECURE_HOSTS | 비어 있음; HTTP를 허용할 내부 호스트 이름(쉼표 구분, 예: `bts`). 점·콜론 없는 한 단어 이름만. 같은 Docker 내부망의 BTS용(#65) |
 | BTS_SERVICE_ID | demo-ticketing; 사용자/이벤트 namespace |
 | BTS_API_KEY | 활성 시 필수; 런타임 비밀정보 |
+| TEST_PAYMENT_IDENTIFIERS | test-pay-shared-01,test-pay-shared-02,test-pay-shared-03; 예매에 허용하는 테스트 결제 식별자(쉼표 구분). BOOKING의 paymentIdentifier로 전송 |
+| TRUSTED_PROXIES | 비어 있음(연결 peer IP만 사용); 리버스 프록시 주소·CIDR(쉼표 구분). 이 주소에서 온 요청만 X-Forwarded-For를 읽는다(#64) |
 | CHECKIN_ENABLED | false; 05·07 스키마 적용 후 true. 동적 QR·검표 API와 CHECK_IN 생성 |
 | TICKET_SECRET_KEY | 활성 시 필수; 32바이트의 Base64. TOTP 비밀키 암호화 키, 런타임 비밀정보 |
 | GATE_API_KEY | 활성 시 필수; 16자 이상. 검표 담당자 인증, 런타임 비밀정보 |
