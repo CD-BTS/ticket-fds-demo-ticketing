@@ -1,0 +1,3 @@
+﻿group,users,admitted,waitAvgS,waitP50S,waitP95S,waitMaxS,admitOrderAvg,usersWithPositionRise,maxPositionRise
+ALLOW,70,70,6.64,6.31,12.33,12.54,45.5,0,0
+DELAY,30,30,21.11,30.09,34.25,34.27,62.2,20,32

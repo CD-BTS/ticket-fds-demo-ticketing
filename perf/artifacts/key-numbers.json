@@ -1,0 +1,242 @@
+{
+  "sources": {
+    "s1": "20261201-012621-s1-200vu",
+    "s2": "20261201-013045-s2-200vu"
+  },
+  "s1-delay-first-200vu.representative.ALLOW": {
+    "user": 100,
+    "arrivalOrder": 131,
+    "firstPosition": 37,
+    "maxPosition": 37,
+    "rise": 0,
+    "waitS": 15.26
+  },
+  "s1-delay-first-200vu.representative.DELAY": {
+    "user": 167,
+    "arrivalOrder": 36,
+    "firstPosition": 26,
+    "maxPosition": 96,
+    "rise": 70,
+    "waitS": 65.6
+  },
+  "s1-delay-first-200vu": {
+    "inversions": 0,
+    "groups": {
+      "ALLOW": {
+        "users": 140,
+        "instantAdmit": 0,
+        "waited": 140,
+        "waitAvgS": 14.280871428571423,
+        "waitP50S": 14.237,
+        "waitP95S": 26.32245,
+        "admitOrderMin": 11,
+        "admitOrderMax": 150,
+        "waitedAdmitOrderMin": 11,
+        "waitedAdmitOrderMax": 150,
+        "usersWithPositionRise": 0,
+        "maxPositionRise": 0
+      },
+      "DELAY": {
+        "users": 60,
+        "instantAdmit": 10,
+        "waited": 50,
+        "waitAvgS": 54.44151666666666,
+        "waitP50S": 63.5555,
+        "waitP95S": 72.5661,
+        "admitOrderMin": 1,
+        "admitOrderMax": 200,
+        "waitedAdmitOrderMin": 151,
+        "waitedAdmitOrderMax": 200,
+        "usersWithPositionRise": 50,
+        "maxPositionRise": 70
+      }
+    },
+    "queue": {
+      "normalMax": 70,
+      "normalMaxAtS": 31.2,
+      "normalDrainS": 58.6,
+      "delayedMax": 50,
+      "delayedDrainS": 76.0,
+      "delayedDecreasesBeforeNormalDrain": 0,
+      "admittedMax": 10
+    }
+  },
+  "s1-simul-200vu.representative.ALLOW": {
+    "user": 195,
+    "arrivalOrder": 105,
+    "firstPosition": 56,
+    "maxPosition": 56,
+    "rise": 0,
+    "waitS": 22.56
+  },
+  "s1-simul-200vu.representative.DELAY": {
+    "user": 183,
+    "arrivalOrder": 108,
+    "firstPosition": 88,
+    "maxPosition": 141,
+    "rise": 53,
+    "waitS": 59.15
+  },
+  "s1-simul-200vu": {
+    "inversions": 0,
+    "groups": {
+      "ALLOW": {
+        "users": 140,
+        "instantAdmit": 10,
+        "waited": 130,
+        "waitAvgS": 20.738242857142854,
+        "waitP50S": 20.8575,
+        "waitP95S": 40.70425,
+        "admitOrderMin": 1,
+        "admitOrderMax": 140,
+        "waitedAdmitOrderMin": 11,
+        "waitedAdmitOrderMax": 140,
+        "usersWithPositionRise": 0,
+        "maxPositionRise": 0
+      },
+      "DELAY": {
+        "users": 60,
+        "instantAdmit": 0,
+        "waited": 60,
+        "waitAvgS": 58.48028333333332,
+        "waitP50S": 58.5385,
+        "waitP95S": 64.3768,
+        "admitOrderMin": 141,
+        "admitOrderMax": 200,
+        "waitedAdmitOrderMin": 141,
+        "waitedAdmitOrderMax": 200,
+        "usersWithPositionRise": 59,
+        "maxPositionRise": 104
+      }
+    },
+    "queue": {
+      "normalMax": 110,
+      "normalMaxAtS": 10.8,
+      "normalDrainS": 51.6,
+      "delayedMax": 60,
+      "delayedDrainS": 74.9,
+      "delayedDecreasesBeforeNormalDrain": 0,
+      "admittedMax": 10
+    }
+  },
+  "s2-200vu": {
+    "aggregate": "조건별 반복 실행의 산술평균",
+    "means": {
+      "apiAvgMs": {
+        "control-off": 889.1553578333321,
+        "control-on": 483.98300338974184,
+        "changePercent": -45.56822954212439
+      },
+      "apiP95Ms": {
+        "control-off": 1827.655185,
+        "control-on": 913.721385,
+        "changePercent": -50.005811134445466
+      },
+      "holdP95Ms": {
+        "control-off": 1775.5220874999995,
+        "control-on": 927.7290074999996,
+        "changePercent": -47.748945843513766
+      },
+      "confirmP95Ms": {
+        "control-off": 1867.4247699999996,
+        "control-on": 958.0736499999996,
+        "changePercent": -48.69546203995142
+      },
+      "bookingTps": {
+        "control-off": 29.50956716434773,
+        "control-on": 24.56948501925164,
+        "changePercent": -16.740612010956557
+      },
+      "queueWaitAvgMs": {
+        "control-off": 0.0,
+        "control-on": 2248.2383333333332,
+        "changePercent": null
+      },
+      "journeyAvgMs": {
+        "control-off": 2737.0916666666667,
+        "control-on": 4165.3775,
+        "changePercent": 52.182608669177434
+      },
+      "journeyP95Ms": {
+        "control-off": 4615.625,
+        "control-on": 7343.0,
+        "changePercent": 59.09004739336492
+      },
+      "elapsedS": {
+        "control-off": 20.3475,
+        "control-on": 24.443,
+        "changePercent": 20.127779825531398
+      }
+    },
+    "runs": [
+      {
+        "condition": "control-off",
+        "repeat": 1,
+        "vus": 200,
+        "iterations": 3,
+        "capacity": 100000,
+        "bookings": 600,
+        "elapsedS": 19.793,
+        "bookingTps": 30.313747284393475,
+        "apiAvgMs": 854.6463978333339,
+        "apiP95Ms": 1754.9566949999999,
+        "holdP95Ms": 1739.7745349999998,
+        "confirmP95Ms": 1801.9361949999998,
+        "queueWaitAvgMs": 0.0,
+        "journeyAvgMs": 2644.5433333333335,
+        "journeyP95Ms": 4431.2
+      },
+      {
+        "condition": "control-on",
+        "repeat": 1,
+        "vus": 200,
+        "iterations": 3,
+        "capacity": 50,
+        "bookings": 600,
+        "elapsedS": 23.702,
+        "bookingTps": 25.31431946671167,
+        "apiAvgMs": 460.384605819837,
+        "apiP95Ms": 878.2771299999999,
+        "holdP95Ms": 902.0183999999999,
+        "confirmP95Ms": 935.4117599999998,
+        "queueWaitAvgMs": 2091.79,
+        "journeyAvgMs": 3938.6683333333335,
+        "journeyP95Ms": 6982.1
+      },
+      {
+        "condition": "control-on",
+        "repeat": 2,
+        "vus": 200,
+        "iterations": 3,
+        "capacity": 50,
+        "bookings": 600,
+        "elapsedS": 25.184,
+        "bookingTps": 23.82465057179161,
+        "apiAvgMs": 507.58140095964666,
+        "apiP95Ms": 949.16564,
+        "holdP95Ms": 953.4396149999993,
+        "confirmP95Ms": 980.7355399999994,
+        "queueWaitAvgMs": 2404.6866666666665,
+        "journeyAvgMs": 4392.086666666667,
+        "journeyP95Ms": 7703.9
+      },
+      {
+        "condition": "control-off",
+        "repeat": 2,
+        "vus": 200,
+        "iterations": 3,
+        "capacity": 100000,
+        "bookings": 600,
+        "elapsedS": 20.902,
+        "bookingTps": 28.70538704430198,
+        "apiAvgMs": 923.6643178333302,
+        "apiP95Ms": 1900.353675,
+        "holdP95Ms": 1811.2696399999993,
+        "confirmP95Ms": 1932.9133449999997,
+        "queueWaitAvgMs": 0.0,
+        "journeyAvgMs": 2829.64,
+        "journeyP95Ms": 4800.05
+      }
+    ]
+  }
+}
