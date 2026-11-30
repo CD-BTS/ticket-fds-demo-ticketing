@@ -67,9 +67,12 @@ BOOKING_ATTEMPT는 [예매 시도 명세](booking-attempts.md)를 따른다. COM
 | 결과 | 처리 |
 |---|---|
 | 검증된 200/201 | SENT, bts_event_id·sent_at 저장 |
-| 연결 실패·timeout·5xx | RETRY, 지수 backoff: 2초부터 최대 300초, 총 8회 시도 후 FAILED |
-| 400/401/403/404/409 등 비재시도 오류 | 즉시 FAILED |
+| 연결 실패·timeout·5xx | RETRY. n번째 시도가 실패하면 2ⁿ초 뒤 다시 시도(2, 4, 8, … 128초). 8번째 시도가 실패하면 FAILED |
+| 4xx(400/401/403/404/409, 429 포함) | 재시도 없이 즉시 FAILED |
+| 응답은 왔지만 계약과 다름(UUID·필드 불일치 등) | 재시도 없이 즉시 FAILED (`INVALID_BTS_RESPONSE`) |
 | 중단된 IN_FLIGHT | lease 만료 후 재claim |
+
+8회 시도에 걸리는 시간은 대기만 합해 약 4분(2+4+…+128=254초)이다. 코드의 상한 300초는 시도 횟수 제한 때문에 실제로 도달하지 않는다. BTS가 요청 제한으로 429를 돌려주면 재시도되지 않으므로, BTS 앞에 요청 제한을 두면 FAILED 이벤트가 생길 수 있다.
 
 HTTP 연결 timeout은 2초, 요청 timeout은 3초이며 redirect를 따라가지 않는다. 응답 형식 오류는 응답 상태와 검증 지점에 따라 재시도 또는 실패 처리한다. 오류 원문 대신 제한된 안전 코드만 저장한다.
 
