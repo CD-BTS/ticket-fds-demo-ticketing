@@ -50,6 +50,7 @@ Demo 티켓팅, BTS(ticket-fds-admin), AI(ticket-fds-ai)를 한 서버에 Docker
    ```
    **관리자 키 원문은 이때 한 번만 출력됩니다.** 파일에는 해시만 저장되므로 출력된 키를 안전한 곳에 보관합니다.
    잃어버리면 새 키를 만들어 `BTS_ADMIN_KEY_SHA256`을 바꾸고 `docker compose up -d bts`로 다시 띄웁니다.
+   `BTS_PSEUDONYM_KEY`도 이때 만들어집니다. 이 값은 DB와 함께 백업하고 바꾸지 않습니다.
 2. **인증서 배치:** `deploy/certs/fullchain.pem`, `deploy/certs/privkey.pem`. `certs/`는 커밋되지 않습니다.
    - Let's Encrypt 예: 80 포트가 비어 있을 때 `certbot certonly --standalone -d ticket.example.com`으로 받은 뒤 위 경로로 복사합니다.
      인증서를 갱신하면 `docker compose exec web nginx -s reload`를 실행합니다.
@@ -84,6 +85,8 @@ Demo 티켓팅, BTS(ticket-fds-admin), AI(ticket-fds-ai)를 한 서버에 Docker
 | `BTS_SERVICE_KEY` | Demo가 BTS를 호출할 때 쓰는 서비스 키 원문 |
 | `BTS_SERVICE_KEY_SHA256` | 위 키의 SHA-256. BTS는 해시만 받습니다 |
 | `BTS_ADMIN_KEY_SHA256` | 관리자 키의 SHA-256. 원문은 관리자만 보관합니다 |
+| `BTS_PSEUDONYM_KEY` | BTS가 결제 식별자·IP를 저장 전에 HMAC 토큰(`ps1:`)으로 바꾸는 키. Base64 32바이트. **처음 정한 값을 바꾸지 않습니다**(바꾸면 이전 데이터와 일치하지 않아 카드 공유·IP 집계가 끊김). DB와 함께 백업합니다 |
+| `BTS_PSEUDONYM_BACKFILL` | 기본 `false`. 가명화 이전 데이터가 있는 BTS DB를 이어 쓸 때만 한 번 `true` (아래 마이그레이션) |
 | `TICKET_SECRET_KEY` | Base64 32바이트. 저장된 TOTP 비밀키 암호화 |
 | `GATE_API_KEY` | 검표 담당자 키 (`/gate` 화면) |
 | `CAPTCHA_MODE` | `hcaptcha`(운영). 키가 비어 있으면 Demo가 기동하지 않습니다 |
@@ -118,6 +121,14 @@ compose가 고정으로 넣는 값:
 docker compose exec -T demo-mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot' < ../backend/db/09-policy-application-outbox.sql
 ```
 
+**BTS 가명화 이전 데이터:** 기존 BTS DB에는 결제 식별자·IP가 원문으로 남아 있습니다. 위 SQL을 적용한 뒤 한 번 변환합니다.
+```sh
+BTS_PSEUDONYM_BACKFILL=true docker compose up -d bts
+docker compose logs -f bts | grep -m1 "Pseudonym backfill finished"   # 이벤트 수·user_card 이동 수가 출력됨
+docker compose up -d bts                                               # 기본값(false)으로 다시 기동
+```
+변환은 반복 실행해도 결과가 같습니다. 변환 전 백업에는 원문이 남아 있으므로 백업 보관 기간을 정해 둡니다.
+
 BTS 기존 DB를 옮겨 올 때는 시각이 UTC로 저장돼 있는지 확인합니다. 이전 개발용 compose는 MySQL을 `TZ=Asia/Seoul`로 띄웠습니다.
 확인 SQL은 ticket-fds-admin #49 PR 본문에 있습니다. 이 구성의 MySQL은 모두 UTC입니다.
 
@@ -135,4 +146,5 @@ Redis에는 대기열 상태만 있습니다(appendonly). 잃어도 사용자가
 - 한 서버에 모두 띄우는 구성입니다. DB 이중화나 무중단 배포는 없습니다.
 - seed 공연(c1~c3)이 함께 들어갑니다. 시연용 데이터입니다.
 - 카드 등록 화면은 백엔드 API가 없어 브라우저 mock으로 동작합니다(`VITE_USE_MOCK_CARDS=true`).
+- 서비스 키 교체: BTS는 서비스마다 키 해시를 2개까지 받지만(ticket-fds-admin), 이 compose는 `BTS_SERVICE_KEY_SHA256` 하나만 넘깁니다. 교체할 때는 `compose.yaml`의 `BTS_API_KEY_HASHES`를 `{"demo-ticketing":["<새 해시>","<이전 해시>"]}`로 바꿔 BTS를 다시 띄우고, Demo의 `BTS_SERVICE_KEY`를 바꾼 뒤 이전 해시를 지웁니다.
 - 세 저장소 모두 CI가 없습니다. 배포 전에 각 저장소에서 테스트를 실행합니다.

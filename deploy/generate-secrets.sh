@@ -30,6 +30,7 @@ BTS_SERVICE_KEY=$service_key
 BTS_SERVICE_KEY_SHA256=$(sha "$service_key")
 BTS_ADMIN_KEY_SHA256=$(sha "$admin_key")
 TICKET_SECRET_KEY=$(openssl rand -base64 32)
+BTS_PSEUDONYM_KEY=$(openssl rand -base64 32)
 GATE_API_KEY=$(rand)
 CAPTCHA_MODE=hcaptcha
 HCAPTCHA_SITE_KEY=${2:-}

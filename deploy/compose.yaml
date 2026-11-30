@@ -42,6 +42,8 @@ services:
     depends_on:
       demo-mysql: { condition: service_healthy }
       demo-redis: { condition: service_healthy }
+      # 기동 직후의 공연 동기화가 BTS 기동 전에 실패하면 다음 시도가 BTS_CONCERT_SYNC_MS(기본 10분) 뒤다.
+      bts: { condition: service_healthy }
     environment:
       DB_HOST: demo-mysql
       DB_PORT: "3306"
@@ -134,8 +136,19 @@ services:
       # 서비스 키·관리자 키는 SHA-256 해시만 넘긴다. 원문은 Demo(BTS_SERVICE_KEY)와 관리자만 안다.
       BTS_API_KEY_HASHES: '{"demo-ticketing":"${BTS_SERVICE_KEY_SHA256:?}"}'
       BTS_ADMIN_API_KEYS: '[{"hash":"${BTS_ADMIN_KEY_SHA256:?}","allServices":true,"services":[]}]'
+      # 결제 식별자·IP를 저장 전에 HMAC 토큰으로 바꾸는 키(ticket-fds-admin). 운영에서는 필수이고 바꾸지 않는다.
+      BTS_PSEUDONYM_KEY: ${BTS_PSEUDONYM_KEY:?}
+      # 가명화 전 데이터가 있는 DB를 이어 쓸 때만 한 번 true로 기동한다(README "기존 DB 마이그레이션").
+      BTS_PSEUDONYM_BACKFILL: ${BTS_PSEUDONYM_BACKFILL:-false}
       AI_ENABLED: "true"
       AI_BASE_URL: http://ai:8000
+    # JRE 이미지에 curl이 없어 포트가 열렸는지만 본다. Spring Boot는 애플리케이션 준비가 끝난 뒤 포트를 연다.
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080' || exit 1"]
+      start_period: 120s
+      interval: 5s
+      timeout: 3s
+      retries: 60
     networks:
       internal:
 
