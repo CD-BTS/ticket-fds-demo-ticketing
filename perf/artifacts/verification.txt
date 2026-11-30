@@ -1,0 +1,58 @@
+OK   s1-delay-first-200vu ALLOW waitAvgS: 그래프 14.28 / 원본 표 14.28
+OK   s1-delay-first-200vu ALLOW waitP50S: 그래프 14.24 / 원본 표 14.24
+OK   s1-delay-first-200vu ALLOW waitP95S: 그래프 26.32 / 원본 표 26.32
+OK   s1-delay-first-200vu ALLOW usersWithPositionRise: 그래프 0 / 원본 표 0
+OK   s1-delay-first-200vu ALLOW maxPositionRise: 그래프 0 / 원본 표 0
+OK   s1-delay-first-200vu DELAY waitAvgS: 그래프 54.44 / 원본 표 54.44
+OK   s1-delay-first-200vu DELAY waitP50S: 그래프 63.56 / 원본 표 63.56
+OK   s1-delay-first-200vu DELAY waitP95S: 그래프 72.57 / 원본 표 72.57
+OK   s1-delay-first-200vu DELAY usersWithPositionRise: 그래프 50 / 원본 표 50
+OK   s1-delay-first-200vu DELAY maxPositionRise: 그래프 70 / 원본 표 70
+OK   s1-simul-200vu ALLOW waitAvgS: 그래프 20.74 / 원본 표 20.74
+OK   s1-simul-200vu ALLOW waitP50S: 그래프 20.86 / 원본 표 20.86
+OK   s1-simul-200vu ALLOW waitP95S: 그래프 40.70 / 원본 표 40.70
+OK   s1-simul-200vu ALLOW usersWithPositionRise: 그래프 0 / 원본 표 0
+OK   s1-simul-200vu ALLOW maxPositionRise: 그래프 0 / 원본 표 0
+OK   s1-simul-200vu DELAY waitAvgS: 그래프 58.48 / 원본 표 58.48
+OK   s1-simul-200vu DELAY waitP50S: 그래프 58.54 / 원본 표 58.54
+OK   s1-simul-200vu DELAY waitP95S: 그래프 64.38 / 원본 표 64.38
+OK   s1-simul-200vu DELAY usersWithPositionRise: 그래프 59 / 원본 표 59
+OK   s1-simul-200vu DELAY maxPositionRise: 그래프 104 / 원본 표 104
+OK   s2-200vu control-off run1 bookingTps: 그래프 30.3 / 원본 표 30.3
+OK   s2-200vu control-off run1 apiAvgMs: 그래프 854.6 / 원본 표 854.6
+OK   s2-200vu control-off run1 apiP95Ms: 그래프 1755.0 / 원본 표 1755.0
+OK   s2-200vu control-off run1 holdP95Ms: 그래프 1739.8 / 원본 표 1739.8
+OK   s2-200vu control-off run1 confirmP95Ms: 그래프 1801.9 / 원본 표 1801.9
+OK   s2-200vu control-off run1 queueWaitAvgMs: 그래프 0.0 / 원본 표 0.0
+OK   s2-200vu control-off run1 journeyAvgMs: 그래프 2644.5 / 원본 표 2644.5
+OK   s2-200vu control-off run1 journeyP95Ms: 그래프 4431.2 / 원본 표 4431.2
+OK   s2-200vu control-off run1 bookings: 그래프 600 / 원본 표 600
+OK   s2-200vu control-on run1 bookingTps: 그래프 25.3 / 원본 표 25.3
+OK   s2-200vu control-on run1 apiAvgMs: 그래프 460.4 / 원본 표 460.4
+OK   s2-200vu control-on run1 apiP95Ms: 그래프 878.3 / 원본 표 878.3
+OK   s2-200vu control-on run1 holdP95Ms: 그래프 902.0 / 원본 표 902.0
+OK   s2-200vu control-on run1 confirmP95Ms: 그래프 935.4 / 원본 표 935.4
+OK   s2-200vu control-on run1 queueWaitAvgMs: 그래프 2091.8 / 원본 표 2091.8
+OK   s2-200vu control-on run1 journeyAvgMs: 그래프 3938.7 / 원본 표 3938.6
+OK   s2-200vu control-on run1 journeyP95Ms: 그래프 6982.1 / 원본 표 6982.1
+OK   s2-200vu control-on run1 bookings: 그래프 600 / 원본 표 600
+OK   s2-200vu control-on run2 bookingTps: 그래프 23.8 / 원본 표 23.8
+OK   s2-200vu control-on run2 apiAvgMs: 그래프 507.6 / 원본 표 507.6
+OK   s2-200vu control-on run2 apiP95Ms: 그래프 949.2 / 원본 표 949.2
+OK   s2-200vu control-on run2 holdP95Ms: 그래프 953.4 / 원본 표 953.4
+OK   s2-200vu control-on run2 confirmP95Ms: 그래프 980.7 / 원본 표 980.7
+OK   s2-200vu control-on run2 queueWaitAvgMs: 그래프 2404.7 / 원본 표 2404.7
+OK   s2-200vu control-on run2 journeyAvgMs: 그래프 4392.1 / 원본 표 4392.1
+OK   s2-200vu control-on run2 journeyP95Ms: 그래프 7703.9 / 원본 표 7703.9
+OK   s2-200vu control-on run2 bookings: 그래프 600 / 원본 표 600
+OK   s2-200vu control-off run2 bookingTps: 그래프 28.7 / 원본 표 28.7
+OK   s2-200vu control-off run2 apiAvgMs: 그래프 923.7 / 원본 표 923.7
+OK   s2-200vu control-off run2 apiP95Ms: 그래프 1900.4 / 원본 표 1900.4
+OK   s2-200vu control-off run2 holdP95Ms: 그래프 1811.3 / 원본 표 1811.3
+OK   s2-200vu control-off run2 confirmP95Ms: 그래프 1932.9 / 원본 표 1932.9
+OK   s2-200vu control-off run2 queueWaitAvgMs: 그래프 0.0 / 원본 표 0.0
+OK   s2-200vu control-off run2 journeyAvgMs: 그래프 2829.6 / 원본 표 2829.6
+OK   s2-200vu control-off run2 journeyP95Ms: 그래프 4800.1 / 원본 표 4800.1
+OK   s2-200vu control-off run2 bookings: 그래프 600 / 원본 표 600
+
+대조 56건 중 불일치 0건
