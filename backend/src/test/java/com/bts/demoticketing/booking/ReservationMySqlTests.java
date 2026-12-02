@@ -332,6 +332,27 @@ class ReservationMySqlTests {
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM admission_tickets WHERE booking_id IN (SELECT id FROM bookings WHERE concert_id=?)",Integer.class,concertId));
     }
 
+    @Test void bts429WaitsForRetryAfterWithoutUsingAttemptsAndStopsTheBatch(){
+        var b=book(hold(alice,"A-01"),alice).booking();
+        BTS.mode.set("RATE_LIMIT");
+        // 시도 한도(8회)를 넘는 횟수만큼 거절돼도 FAILED가 되지 않는다.
+        for(int i=1;i<=10;i++){
+            assertFalse(delivery.deliverNext(),"429면 이번 배치를 멈춘다");
+            assertEquals(i,BTS.limited.get());
+            assertEquals("RETRY",jdbc.queryForObject("SELECT delivery_status FROM outbox_events WHERE aggregate_id=?",String.class,b.id()));
+            assertEquals("TOO_MANY_REQUESTS",jdbc.queryForObject("SELECT last_error_code FROM outbox_events WHERE aggregate_id=?",String.class,b.id()));
+            assertEquals(0,jdbc.queryForObject("SELECT retries FROM outbox_events WHERE aggregate_id=?",Integer.class,b.id()));
+            clock.advance(Duration.ofSeconds(6));
+            assertFalse(delivery.deliverNext());
+            assertEquals(i,BTS.limited.get(),"Retry-After(7초) 전에는 보내지 않는다");
+            clock.advance(Duration.ofSeconds(1));
+        }
+        BTS.mode.set("NORMAL");
+        assertTrue(delivery.deliverNext());
+        assertEquals("SENT",jdbc.queryForObject("SELECT delivery_status FROM outbox_events WHERE aggregate_id=?",String.class,b.id()));
+        assertEquals(1,BTS.events.size());
+    }
+
     @Test void bts409IsIsolatedWithoutReissuingEventId(){
         var b=book(hold(alice,"A-01"),alice).booking();BTS.mode.set("CONFLICT");
         assertTrue(delivery.deliverNext());
@@ -376,15 +397,20 @@ class ReservationMySqlTests {
         final Map<String,Map<String,Object>> events=new ConcurrentHashMap<>();
         final List<String> bodies=new CopyOnWriteArrayList<>();
         final AtomicLong sequence=new AtomicLong();
+        final java.util.concurrent.atomic.AtomicInteger limited=new java.util.concurrent.atomic.AtomicInteger();
         Remote(){
             try{server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);server.createContext("/api/v1/",this::handle);server.start();}
             catch(IOException e){throw new IllegalStateException(e);}
         }
         String url(){return "http://127.0.0.1:"+server.getAddress().getPort();}
-        void reset(){mode.set("NORMAL");bodies.clear();events.clear();users.clear();sequence.set(0);}
+        void reset(){mode.set("NORMAL");bodies.clear();events.clear();users.clear();sequence.set(0);limited.set(0);}
         void handle(HttpExchange exchange)throws IOException{
             try{
                 if(!"integration-only-key".equals(exchange.getRequestHeaders().getFirst("X-API-Key"))){reply(exchange,401,"UNAUTHORIZED",null);return;}
+                if(mode.get().equals("RATE_LIMIT")){
+                    exchange.getRequestBody().readAllBytes();limited.incrementAndGet();
+                    exchange.getResponseHeaders().set("Retry-After","7");reply(exchange,429,"TOO_MANY_REQUESTS",null);return;
+                }
                 String raw=new String(exchange.getRequestBody().readAllBytes(),StandardCharsets.UTF_8);
                 Map<String,Object> body=json.readValue(raw,new TypeReference<Map<String,Object>>() {});
                 if(!"it-reservations".equals(body.get("serviceId"))){reply(exchange,403,"FORBIDDEN",null);return;}

@@ -68,11 +68,14 @@ BOOKING_ATTEMPT는 [예매 시도 명세](booking-attempts.md)를 따른다. COM
 |---|---|
 | 검증된 200/201 | SENT, bts_event_id·sent_at 저장 |
 | 연결 실패·timeout·5xx | RETRY. n번째 시도가 실패하면 2ⁿ초 뒤 다시 시도(2, 4, 8, … 128초). 8번째 시도가 실패하면 FAILED |
-| 4xx(400/401/403/404/409, 429 포함) | 재시도 없이 즉시 FAILED |
+| 429(BTS 요청 제한) | RETRY. **시도 횟수에 넣지 않는다**(8회 한도와 무관). `Retry-After`(초)가 있으면 그만큼(최대 300초), 없으면 지금까지의 시도 횟수에 따른 백오프만큼 기다린다. 이번 전송 배치는 거기서 멈춘다. 앞단 프록시의 429는 본문이 JSON이 아니어도 상태 코드로 판단한다 |
+| 그 밖의 4xx(400/401/403/404/409) | 재시도 없이 즉시 FAILED |
 | 응답은 왔지만 계약과 다름(UUID·필드 불일치 등) | 재시도 없이 즉시 FAILED (`INVALID_BTS_RESPONSE`) |
 | 중단된 IN_FLIGHT | lease 만료 후 재claim |
 
-8회 시도에 걸리는 시간은 대기만 합해 약 4분(2+4+…+128=254초)이다. 코드의 상한 300초는 시도 횟수 제한 때문에 실제로 도달하지 않는다. BTS가 요청 제한으로 429를 돌려주면 재시도되지 않으므로, BTS 앞에 요청 제한을 두면 FAILED 이벤트가 생길 수 있다.
+8회 시도에 걸리는 시간은 대기만 합해 약 4분(2+4+…+128=254초)이다. 백오프의 상한 300초는 시도 횟수 제한 때문에 실제로 도달하지 않고, `Retry-After` 상한으로만 쓰인다. 요청 제한(429)은 시도 횟수에 넣지 않으므로 요청이 몰린 시간에도 이벤트가 FAILED로 버려지지 않는다.
+
+정책 결정 요청이 429를 받으면 다른 BTS 장애와 같이 처리한다: 대기열 입장은 503(fail-closed), 좌석 선점은 허용(fail-open).
 
 HTTP 연결 timeout은 2초, 요청 timeout은 3초이며 redirect를 따라가지 않는다. 응답 형식 오류는 응답 상태와 검증 지점에 따라 재시도 또는 실패 처리한다. 오류 원문 대신 제한된 안전 코드만 저장한다.
 
@@ -123,7 +126,7 @@ Redis의 정책 적용과 MySQL 적재는 한 트랜잭션이 아니다. 적재�
 
 ## 공연 동기화
 
-BTS_ENABLED=true이고 DEMO_JOBS_ENABLED=true이면 기동 직후와 BTS_CONCERT_SYNC_MS(기본 10분)마다 전체 공연을 `PUT /api/v1/concerts/{concertId}`로 보낸다(#46, ticket-fds-admin `docs/concert-integration.md`). concertId는 이벤트 metadata.concertId와 같은 공연 public_id이며, body는 name(title)·venue·startsAt·endsAt(초 단위 UTC ISO 8601)이다. BTS PUT은 멱등이라 재전송해도 중복이 생기지 않는다. 실패는 공연 단위로 격리하고 다음 주기에 재시도하며 이벤트 전송·예매를 막지 않는다. 공연 생성 API가 없으므로 seed·DB 변경은 다음 주기에 반영된다.
+BTS_ENABLED=true이고 DEMO_JOBS_ENABLED=true이면 기동 직후와 BTS_CONCERT_SYNC_MS(기본 10분)마다 전체 공연을 `PUT /api/v1/concerts/{concertId}`로 보낸다(#46, ticket-fds-admin `docs/concert-integration.md`). concertId는 이벤트 metadata.concertId와 같은 공연 public_id이며, body는 name(title)·venue·startsAt·endsAt(초 단위 UTC ISO 8601)이다. BTS PUT은 멱등이라 재전송해도 중복이 생기지 않는다. 실패는 공연 단위로 격리하고 이벤트 전송·예매를 막지 않는다. 실패한 공연이 있으면 정규 주기를 기다리지 않고 BTS_CONCERT_SYNC_RETRY_MS(기본 30초)마다 다시 보낸다(BTS 기동 직후의 느린 첫 요청, 일시 장애, 요청 제한). 429를 받으면 그 주기의 남은 공연은 보내지 않는다. 공연 생성 API가 없으므로 seed·DB 변경은 다음 주기에 반영된다.
 
 ## 설정
 
@@ -135,6 +138,8 @@ BTS_ENABLED=true이고 DEMO_JOBS_ENABLED=true이면 기동 직후와 BTS_CONCERT
 | BTS_BASE_URL | 활성 시 필수; HTTPS. HTTP는 루프백과 BTS_ALLOW_INSECURE_HOSTS에 지정한 호스트만 허용 |
 | BTS_ALLOW_INSECURE_HOSTS | 비어 있음; HTTP를 허용할 내부 호스트 이름(쉼표 구분, 예: `bts`). 점·콜론 없는 한 단어 이름만. 같은 Docker 내부망의 BTS용(#65) |
 | BTS_SERVICE_ID | demo-ticketing; 사용자/이벤트 namespace |
+| BTS_CONCERT_SYNC_MS | 600000; 공연 전체 동기화 주기(ms) |
+| BTS_CONCERT_SYNC_RETRY_MS | 30000; 동기화에 실패한 공연이 있을 때 다시 보내는 주기(ms) |
 | BTS_API_KEY | 활성 시 필수; 런타임 비밀정보 |
 | TEST_PAYMENT_IDENTIFIERS | test-pay-shared-01,test-pay-shared-02,test-pay-shared-03; 예매에 허용하는 테스트 결제 식별자(쉼표 구분). BOOKING의 paymentIdentifier로 전송 |
 | TRUSTED_PROXIES | 비어 있음(연결 peer IP만 사용); 리버스 프록시 주소·CIDR(쉼표 구분). 이 주소에서 온 요청만 X-Forwarded-For를 읽는다(#64) |

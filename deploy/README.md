@@ -35,7 +35,7 @@ BTS·AI·관리자 화면은 이 구성에 들어가지 않습니다. [ticket-fd
 
 ## 배포 절차
 
-BTS가 먼저 떠 있어야 합니다. Demo가 기동 직후 BTS에 공연을 동기화하는데, 실패하면 다음 시도는 `BTS_CONCERT_SYNC_MS`(기본 10분) 뒤입니다.
+BTS를 먼저 띄웁니다. Demo는 기동 직후 BTS에 공연을 동기화하고, 실패한 공연은 30초마다 다시 보냅니다(`BTS_CONCERT_SYNC_RETRY_MS`).
 
 1. **비밀값 생성:** `deploy/.env`를 새 난수로 만듭니다. 이미 있으면 덮어쓰지 않습니다.
    ```sh
@@ -58,8 +58,7 @@ BTS가 먼저 떠 있어야 합니다. Demo가 기동 직후 BTS에 공연을 �
    docker compose logs demo-backend | grep -i "bts"         # 공연 동기화·Outbox 전송 오류 여부
    ```
    BTS 관리자 화면의 공연 목록에 seed 공연(c1~c3)이 보이면 연동된 것입니다.
-   - `Concert sync to BTS failed` 로그가 있으면: BTS가 막 기동한 직후에는 첫 요청이 Demo의 제한 시간(3초)을 넘길 수 있습니다.
-     `docker compose restart demo-backend`로 다시 동기화합니다(그대로 두면 10분 뒤 재시도).
+   - `Concert sync to BTS failed` 로그가 한두 번 있는 것은 괜찮습니다. BTS가 막 기동한 직후에는 첫 요청이 Demo의 제한 시간(3초)을 넘길 수 있고, 30초 뒤 다시 보냅니다.
    - `BTS_NETWORK`가 계속되면 BTS 주소, 방화벽(이 서버 IP 허용 여부), 인증서를 확인합니다. `401`이면 서비스 키, `403`이면 서비스 ID가 틀린 것입니다.
 
 업데이트: `git pull` 후 `docker compose up -d --build`. DB 구조가 바뀌었다면 아래 "기존 DB 마이그레이션"을 먼저 적용합니다.
@@ -126,5 +125,6 @@ Redis에는 대기열 상태만 있습니다(appendonly). 잃어도 사용자가
 - 한 서버 구성입니다. DB 이중화나 무중단 배포는 없습니다.
 - seed 공연(c1~c3)이 함께 들어갑니다. 시연용 데이터입니다.
 - 카드 등록 화면은 백엔드 API가 없어 브라우저 mock으로 동작합니다(`VITE_USE_MOCK_CARDS=true`).
+- BTS가 요청 제한(429)을 알리면 이벤트는 시도 횟수에 넣지 않고 `Retry-After`만큼 기다렸다 다시 보냅니다. 정책 결정이 429를 받으면 아래 장애와 같이 처리합니다.
 - BTS가 응답하지 않는 동안 대기열 입장은 503으로 거절되고, 좌석 선점은 허용됩니다. 이벤트는 Outbox에서 약 4분 동안 재전송하다 FAILED가 됩니다([docs/bts-integration.md](../docs/bts-integration.md)). BTS 재기동(1분 안팎)은 재전송으로 이어지지만, 더 긴 중단은 이벤트 누락으로 남습니다.
 - CI가 없습니다. 배포 전에 테스트를 실행합니다.

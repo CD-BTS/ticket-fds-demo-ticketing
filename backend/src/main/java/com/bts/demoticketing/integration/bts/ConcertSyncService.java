@@ -17,6 +17,8 @@ public class ConcertSyncService {
     private final ConcertRepository concerts;
     private final BtsClient bts;
     private final BtsSettings settings;
+    /** 마지막 동기화에서 실패한 공연이 있었는지. 있으면 짧은 주기로 다시 시도한다(ConcertSyncJobs). */
+    private volatile boolean pendingFailures;
 
     public ConcertSyncService(ConcertRepository concerts, BtsClient bts, BtsSettings settings) {
         this.concerts = concerts; this.bts = bts; this.settings = settings;
@@ -26,15 +28,24 @@ public class ConcertSyncService {
     public int syncAll() {
         if (!settings.enabled) return 0;
         int synced = 0;
+        boolean failed = false;
         for (Concert concert : concerts.findAllByOrderByStartAtAscPublicIdAsc()) {
             try {
                 bts.upsertConcert(concert.getPublicId(), concert.getTitle(), concert.getStartAt(), concert.getEndAt(), concert.getVenue());
                 synced++;
             } catch (RuntimeException e) {
+                failed = true;
                 String code = e instanceof BtsClient.DeliveryFailure failure ? failure.code : e.getClass().getSimpleName();
                 log.warn("Concert sync to BTS failed; will retry (concertId={}, code={})", concert.getPublicId(), code);
+                // 요청 제한이면 남은 공연도 거절될 것이므로 이번 주기는 멈춘다.
+                if (e instanceof BtsClient.DeliveryFailure failure && failure.rateLimited()) break;
             }
         }
+        pendingFailures = failed;
         return synced;
+    }
+
+    public boolean hasPendingFailures() {
+        return pendingFailures;
     }
 }

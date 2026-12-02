@@ -179,4 +179,38 @@ class BtsClientContractTests {
             assertEquals(List.of("GET /api/v1/users/"+uuid+" test-only"),calls);
         }finally{server.stop(0);}
     }
+
+    @Test void rateLimitIsRetryableAndCarriesRetryAfterEvenWithoutJsonBody()throws Exception{
+        var server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+        String uuid=UUID.randomUUID().toString();
+        server.createContext("/api/v1/",e->{
+            e.getRequestBody().readAllBytes();
+            String path=e.getRequestURI().getPath();
+            byte[] body;
+            if(path.endsWith("/policy-decisions")){
+                // BTS: JSON 본문 + 초 단위 Retry-After
+                e.getResponseHeaders().set("Retry-After","7");
+                body=json.writeValueAsBytes(Map.of("success",false,"code","TOO_MANY_REQUESTS"));
+            }else if(path.equals("/api/v1/events")){
+                // 앞단 프록시(nginx): HTML 본문, Retry-After 없음
+                body="<html>429 Too Many Requests</html>".getBytes();
+            }else{
+                // HTTP 날짜 형식은 쓰지 않는다(기본 백오프)
+                e.getResponseHeaders().set("Retry-After","Wed, 21 Oct 2026 07:28:00 GMT");
+                body=json.writeValueAsBytes(Map.of("success",false,"code","TOO_MANY_REQUESTS"));
+            }
+            e.sendResponseHeaders(429,body.length);e.getResponseBody().write(body);e.close();
+        });
+        server.start();
+        try{
+            var client=new BtsClient(new BtsSettings(true,"http://127.0.0.1:"+server.getAddress().getPort(),"service","test-only"),json);
+            var policy=assertThrows(BtsClient.DeliveryFailure.class,()->client.decision(uuid,"QUEUE_JOIN","c1"));
+            assertTrue(policy.rateLimited());assertTrue(policy.retryable);assertEquals(7,policy.retryAfterSeconds);
+            var event=assertThrows(BtsClient.DeliveryFailure.class,()->client.send(json.writeValueAsString(Map.of("serviceId","service"))));
+            assertTrue(event.rateLimited());assertTrue(event.retryable);assertEquals(0,event.retryAfterSeconds);
+            var concert=assertThrows(BtsClient.DeliveryFailure.class,()->client.upsertConcert("c1","A",
+                    java.time.LocalDateTime.of(2026,12,1,10,0),java.time.LocalDateTime.of(2026,12,1,12,0),"Hall"));
+            assertTrue(concert.rateLimited());assertEquals(0,concert.retryAfterSeconds);
+        }finally{server.stop(0);}
+    }
 }

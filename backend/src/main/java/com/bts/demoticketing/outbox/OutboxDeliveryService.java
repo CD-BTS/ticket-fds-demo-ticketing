@@ -18,6 +18,7 @@ public class OutboxDeliveryService {
         this.tx=tx;this.users=users;this.bts=bts;this.settings=settings;this.json=json;
     }
     // Network I/O is deliberately outside every local DB transaction/booking lock.
+    /** @return 한 건을 처리했으면 true. 보낼 것이 없거나 BTS가 요청 제한(429)을 알리면 false(이번 배치를 멈춘다) */
     public boolean deliverNext(){
         if(!settings.enabled)return false;
         var claimed=tx.claim();
@@ -56,7 +57,10 @@ public class OutboxDeliveryService {
             // bts_event_id에는 행동 이벤트의 eventId 또는 정책 적용 기록의 applicationId를 저장한다.
             long remoteId=policy?bts.sendPolicyApplication(payload):bts.send(payload);
             tx.sent(m,remoteId);
-        }catch(BtsClient.DeliveryFailure e){tx.failed(m,e.code,e.retryable);}
+        }catch(BtsClient.DeliveryFailure e){
+            if(e.rateLimited()){tx.rateLimited(m,e.retryAfterSeconds);return false;}
+            tx.failed(m,e.code,e.retryable);
+        }
         catch(RuntimeException e){tx.failed(m,"LOCAL_DELIVERY_ERROR",true);}
         return true;
     }

@@ -91,6 +91,10 @@ class BtsConcertSyncAndBookingPolicyTests {
             String path = e.getRequestURI().getPath();
             paths.add(path);
             e.getRequestBody().readAllBytes();
+            if (path.endsWith("/limited")) {
+                reply(e, 429, json.writeValueAsBytes(Map.of("success", false, "code", "TOO_MANY_REQUESTS")));
+                return;
+            }
             if (path.endsWith("/broken")) {
                 reply(e, 500, json.writeValueAsBytes(Map.of("success", false, "code", "INTERNAL_SERVER_ERROR")));
                 return;
@@ -106,12 +110,28 @@ class BtsConcertSyncAndBookingPolicyTests {
             String url = "http://127.0.0.1:" + server.getAddress().getPort();
             var enabled = new BtsSettings(true, url, "service", "test-only");
 
-            assertEquals(2, new ConcertSyncService(repository, new BtsClient(enabled, json), enabled).syncAll());
+            var sync = new ConcertSyncService(repository, new BtsClient(enabled, json), enabled);
+            assertFalse(sync.hasPendingFailures());
+            assertEquals(2, sync.syncAll());
             assertEquals(List.of("/api/v1/concerts/c1", "/api/v1/concerts/broken", "/api/v1/concerts/c3"), paths);
+            assertTrue(sync.hasPendingFailures(), "실패한 공연이 있으면 짧은 주기로 다시 시도한다");
+            // 요청 제한(429)이면 남은 공연은 보내지 않고 이번 주기를 멈춘다.
+            List<Concert> limited = List.of(concert("limited", "L"), concert("c5", "E"));
+            List<Concert> recovered = List.of(concert("c1", "A"));
+            when(repository.findAllByOrderByStartAtAscPublicIdAsc()).thenReturn(limited);
+            paths.clear();
+            assertEquals(0, sync.syncAll());
+            assertEquals(List.of("/api/v1/concerts/limited"), paths);
+            assertTrue(sync.hasPendingFailures());
+            when(repository.findAllByOrderByStartAtAscPublicIdAsc()).thenReturn(recovered);
+            assertEquals(1, sync.syncAll());
+            assertFalse(sync.hasPendingFailures(), "모두 성공하면 짧은 재시도를 멈춘다");
+            paths.clear();
+            when(repository.findAllByOrderByStartAtAscPublicIdAsc()).thenReturn(all);
 
             var disabled = new BtsSettings(false, "", "service", "");
             assertEquals(0, new ConcertSyncService(repository, new BtsClient(disabled, json), disabled).syncAll());
-            assertEquals(3, paths.size());
+            assertEquals(0, paths.size());
         } finally { server.stop(0); }
     }
 
