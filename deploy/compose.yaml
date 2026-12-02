@@ -1,14 +1,16 @@
 # ---------------------------------------------------------------
-# CD-BTS 통합 배포 구성 (#65): Demo 티켓팅 + BTS + AI + DB
+# Demo 티켓팅 배포 구성: 시연용 티켓팅 사이트 (BTS의 고객사 중 하나)
 #
 #   외부 공개: web(nginx, 80/443)만. Demo 프론트 서빙 + /api → demo-backend
-#   관리자 화면: admin-web, 서버의 127.0.0.1:${ADMIN_PORT}에만 게시(SSH 터널 등으로 접속)
-#   내부망(internal, 외부 통신 없음): bts, ai, MySQL 2개, Redis
+#   내부망(internal, 외부 통신 없음): demo-mysql, demo-redis
+#   demo-backend는 edge 망으로 BTS API(https)와 hCaptcha 검증 API를 호출한다.
+#
+# BTS·AI·관리자 화면은 이 구성에 들어가지 않는다. 별도 서버에 ticket-fds-admin deploy/로 배포하고,
+# BTS 운영자에게 받은 서비스 ID·서비스 키와 BTS API 주소만 deploy/.env에 둔다.
 #
 # 준비: deploy/README.md. 비밀값은 deploy/.env에만 둔다(저장소에 커밋하지 않음).
-#   cd deploy && ./generate-secrets.sh <도메인> && docker compose up -d --build
 # ---------------------------------------------------------------
-name: cdbts
+name: demo
 
 x-restart: &restart
   restart: unless-stopped
@@ -18,7 +20,7 @@ services:
     <<: *restart
     build:
       context: ../frontend
-    image: cdbts/demo-web:local
+    image: demo/demo-web:local
     depends_on:
       - demo-backend
     environment:
@@ -38,12 +40,10 @@ services:
     <<: *restart
     build:
       context: ../backend
-    image: cdbts/demo-backend:local
+    image: demo/demo-backend:local
     depends_on:
       demo-mysql: { condition: service_healthy }
       demo-redis: { condition: service_healthy }
-      # 기동 직후의 공연 동기화가 BTS 기동 전에 실패하면 다음 시도가 BTS_CONCERT_SYNC_MS(기본 10분) 뒤다.
-      bts: { condition: service_healthy }
     environment:
       DB_HOST: demo-mysql
       DB_PORT: "3306"
@@ -55,11 +55,10 @@ services:
       # 리버스 프록시(web)가 넘긴 X-Forwarded-For만 믿는다(#64).
       TRUSTED_PROXIES: 172.30.0.10
       BTS_ENABLED: "true"
-      # 같은 내부망 안의 BTS라 http로 부른다. 이 호스트 이름만 http 예외로 둔다(#65).
-      BTS_BASE_URL: http://bts:8080
-      BTS_ALLOW_INSECURE_HOSTS: bts
-      BTS_SERVICE_ID: demo-ticketing
-      BTS_API_KEY: ${BTS_SERVICE_KEY:?}
+      # 별도 서버의 BTS를 https로 호출한다. 값은 BTS 운영자에게 받는다.
+      BTS_BASE_URL: ${BTS_BASE_URL:?Set BTS_BASE_URL in deploy/.env}
+      BTS_SERVICE_ID: ${BTS_SERVICE_ID:?Set BTS_SERVICE_ID in deploy/.env}
+      BTS_API_KEY: ${BTS_SERVICE_KEY:?Set BTS_SERVICE_KEY in deploy/.env}
       POLICY_DECISION_MODE: bts
       # bts 정책이 REQUIRE_CAPTCHA를 내리면 사용자가 풀 수 있어야 한다. disabled로 두면 대기열에 못 들어간다.
       CAPTCHA_MODE: ${CAPTCHA_MODE:-hcaptcha}
@@ -122,96 +121,15 @@ services:
     networks:
       internal:
 
-  bts:
-    <<: *restart
-    build:
-      context: ${ADMIN_REPO:-../../ticket-fds-admin}/backend
-    image: cdbts/bts:local
-    depends_on:
-      bts-mysql: { condition: service_healthy }
-    environment:
-      DB_URL: jdbc:mysql://bts-mysql:3306/fairticket_db?characterEncoding=UTF-8
-      DB_USERNAME: bts_user
-      DB_PASSWORD: ${BTS_DB_PASSWORD:?}
-      # 서비스 키·관리자 키는 SHA-256 해시만 넘긴다. 원문은 Demo(BTS_SERVICE_KEY)와 관리자만 안다.
-      BTS_API_KEY_HASHES: '{"demo-ticketing":"${BTS_SERVICE_KEY_SHA256:?}"}'
-      BTS_ADMIN_API_KEYS: '[{"hash":"${BTS_ADMIN_KEY_SHA256:?}","allServices":true,"services":[]}]'
-      # 결제 식별자·IP를 저장 전에 HMAC 토큰으로 바꾸는 키(ticket-fds-admin). 운영에서는 필수이고 바꾸지 않는다.
-      BTS_PSEUDONYM_KEY: ${BTS_PSEUDONYM_KEY:?}
-      # 가명화 전 데이터가 있는 DB를 이어 쓸 때만 한 번 true로 기동한다(README "기존 DB 마이그레이션").
-      BTS_PSEUDONYM_BACKFILL: ${BTS_PSEUDONYM_BACKFILL:-false}
-      AI_ENABLED: "true"
-      AI_BASE_URL: http://ai:8000
-    # JRE 이미지에 curl이 없어 포트가 열렸는지만 본다. Spring Boot는 애플리케이션 준비가 끝난 뒤 포트를 연다.
-    healthcheck:
-      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080' || exit 1"]
-      start_period: 120s
-      interval: 5s
-      timeout: 3s
-      retries: 60
-    networks:
-      internal:
-
-  bts-mysql:
-    <<: *restart
-    image: mysql:8.0
-    environment:
-      MYSQL_DATABASE: fairticket_db
-      MYSQL_USER: bts_user
-      MYSQL_PASSWORD: ${BTS_DB_PASSWORD:?}
-      MYSQL_ROOT_PASSWORD: ${BTS_DB_ROOT_PASSWORD:?}
-      TZ: UTC
-    command: ["--default-time-zone=+00:00", "--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
-    volumes:
-      - bts_mysql_data:/var/lib/mysql
-      # 새 DB는 schema.sql만으로 최신 구조가 된다. db/manual/*.sql은 기존 DB용이다.
-      - ${ADMIN_REPO:-../../ticket-fds-admin}/backend/db/schema.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
-    healthcheck:
-      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h127.0.0.1 -u\"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -e \"SELECT 1 FROM policy_application LIMIT 1\" >/dev/null 2>&1"]
-      start_period: 60s
-      interval: 5s
-      timeout: 5s
-      retries: 40
-    networks:
-      internal:
-
-  ai:
-    <<: *restart
-    build:
-      context: ${AI_REPO:-../../ticket-fds-ai}
-    image: cdbts/ai:local
-    # AI 서버에는 인증이 없다. 내부망에만 두고 BTS만 호출한다.
-    networks:
-      internal:
-
-  admin-web:
-    <<: *restart
-    build:
-      context: ${ADMIN_REPO:-../../ticket-fds-admin}/frontend
-    image: cdbts/admin-web:local
-    depends_on:
-      - bts
-    environment:
-      BTS_API_UPSTREAM: http://bts:8080
-    ports:
-      # 관리자 화면은 공개하지 않는다. 서버 밖에서는 SSH 터널로 접속한다.
-      - "127.0.0.1:${ADMIN_PORT:-8088}:80"
-    networks:
-      # admin: 127.0.0.1 포트 게시용, internal: BTS 호출용. BTS는 내부망에만 있어 외부로 나가지 않는다.
-      admin:
-      internal:
-
 networks:
   edge:
     ipam:
       config:
         - subnet: 172.30.0.0/24
-  # 외부로 나가는 경로가 없는 망. demo-backend는 edge로 hCaptcha 검증 API에 나간다.
+  # 외부로 나가는 경로가 없는 망. demo-backend는 edge로 BTS API와 hCaptcha 검증 API에 나간다.
   internal:
     internal: true
-  admin:
 
 volumes:
   demo_mysql_data:
   demo_redis_data:
-  bts_mysql_data:
