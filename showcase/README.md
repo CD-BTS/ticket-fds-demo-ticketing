@@ -283,6 +283,7 @@ demo-ticketing이 실제로 보내는 것과 같습니다. 기준 코드는 `Att
 | `TEST_PAYMENT_IDENTIFIERS` (Demo) | 기본 3개 + `sc-live-pay-001`~`300` | 대표 계정마다 서로 다른 결제 식별자를 씁니다. 기본값 3개만 쓰면 정상 사용자끼리 결제수단을 공유하게 됩니다. |
 | `CHECKIN_OPENS_BEFORE` (Demo) | `P60D` | 예매 진행 중 공연의 티켓으로 QR 검표를 보여 주기 위해서입니다. E2E는 `P365D`를 씁니다. |
 | `POLICY_DECISION_MODE`, `CAPTCHA_MODE` (Demo) | `bts`, `mock` | E2E와 같습니다. CAPTCHA는 산술 문제입니다. |
+| `VITE_USE_MOCK_TICKETING`, `VITE_USE_MOCK_BTS` (티켓팅 프론트엔드) | `false` | 프론트엔드 기본값은 mock(코드에 고정된 공연 c1~c3)입니다. 실제 Demo 백엔드의 공연·로그인·대기열·예매를 쓰도록 끕니다. 결제 카드 등록은 백엔드 API가 없어 mock(브라우저에 끝 4자리만 저장)을 유지합니다. |
 
 ## 8. 시연 방법
 

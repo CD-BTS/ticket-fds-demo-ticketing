@@ -105,7 +105,12 @@ if ($Only -in @('all', 'demo')) {
 }
 if (-not $NoWeb -and $Only -in @('all', 'web')) {
     foreach ($web in @(
-            @{ Name = 'demo-web'; Dir = (Join-Path $demoRepo 'frontend'); Port = $SC.DemoWebPort; Vars = @{ DEMO_API_TARGET = "http://localhost:$($SC.DemoPort)" } },
+            @{ Name = 'demo-web'; Dir = (Join-Path $demoRepo 'frontend'); Port = $SC.DemoWebPort; Vars = @{
+                    DEMO_API_TARGET = "http://localhost:$($SC.DemoPort)"
+                    # 프론트엔드 기본값은 mock(코드에 고정된 공연 c1~c3)이다. 실제 Demo 백엔드의 공연·예매·대기열·로그인을 쓰도록 끈다.
+                    # 결제 카드 등록은 백엔드 API가 없어 mock(브라우저에 끝 4자리만 저장)을 유지한다.
+                    VITE_USE_MOCK_TICKETING = 'false'; VITE_USE_MOCK_BTS = 'false'
+                } },
             @{ Name = 'admin-web'; Dir = (Join-Path $AdminRepo 'frontend'); Port = $SC.AdminWebPort; Vars = @{ VITE_API_PROXY_TARGET = "http://localhost:$($SC.BtsPort)" } })) {
         if (-not (Test-Path (Join-Path $web.Dir 'node_modules'))) {
             Write-Output "$($web.Name): node_modules가 없어 npm ci 실행 ($($web.Dir))"
