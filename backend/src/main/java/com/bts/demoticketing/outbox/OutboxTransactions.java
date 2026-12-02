@@ -24,5 +24,7 @@ public class OutboxTransactions {
     @Transactional
     public void sent(OutboxRepository.Message m,long id){outbox.sent(m,id,now());}
     @Transactional
+    public void rateLimited(OutboxRepository.Message m,long retryAfterSeconds){outbox.rateLimited(m,retryAfterSeconds,now());}
+    @Transactional
     public void failed(OutboxRepository.Message m,String code,boolean retry){outbox.failed(m,code,retry,now());}
 }

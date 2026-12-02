@@ -81,6 +81,17 @@ public class OutboxRepository {
                 lease_token=NULL,last_error_code=NULL WHERE id=? AND lease_token=?
                 """,eventId,now,m.id(),m.lease());
     }
+    /**
+     * BTS 요청 제한(429). 시도 횟수(8회 한도)에 넣지 않고 RETRY로 둔다. Retry-After가 있으면 그만큼(최대 300초),
+     * 없으면 지금까지의 시도 횟수에 따른 백오프만큼 기다린다. 요청 제한 때문에 이벤트가 FAILED로 유실되지 않는다.
+     */
+    public void rateLimited(Message m,long retryAfterSeconds,LocalDateTime now){
+        long delay=retryAfterSeconds>0?Math.min(300,retryAfterSeconds):Math.min(300,1L<<Math.min(m.attempts(),8));
+        jdbc.update("""
+                UPDATE outbox_events SET delivery_status='RETRY',last_error_code='TOO_MANY_REQUESTS',next_attempt_at=?,
+                locked_until=NULL,lease_token=NULL,retries=GREATEST(retries-1,0) WHERE id=? AND lease_token=?
+                """,now.plusSeconds(delay),m.id(),m.lease());
+    }
     public void failed(Message m,String code,boolean retry,LocalDateTime now){
         boolean again=retry&&m.attempts()<8;
         long delay=Math.min(300,1L<<Math.min(m.attempts(),8));

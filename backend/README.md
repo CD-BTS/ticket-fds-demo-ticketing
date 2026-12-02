@@ -192,7 +192,7 @@ mysqlTest는 demo DB catalog/10개 테이블·기존 조회와 예약·BTS 계�
 
 예매·좌석·티켓·Outbox는 한 트랜잭션이다. BTS 실패로 로컬 성공을 되돌리지 않으며 최초 요청 처리에서 외부 HTTP를 기다리지 않는다. Outbox는 고정 externalEventId/UTC 초/metadata를 저장하고 최초 전송 전에 사용자 UUID를 결합한 최종 payload를 한 번만 동결한다. worker 네트워크는 DB transaction 밖이다. 60초 lease로 중단 작업을 회수하고 동일 예매 BOOKING→CANCEL 순서를 지킨다.
 
-BTS 연결/timeout/5xx는 같은 payload로 backoff 재시도(최대8회), 400/401/403/404/409 등은 FAILED 격리다. 200/COMMON_200와201/COMMON_201 모두 성공 처리한다. 장애 원인 해결 뒤 같은 ID/payload를 유지하는 운영 재처리가 필요하며 공개 관리 endpoint는 없다. key/UUID/ID를 자동 교체하지 않는다.
+BTS 연결/timeout/5xx는 같은 payload로 backoff 재시도(최대8회), 429(요청 제한)는 시도 횟수에 넣지 않고 Retry-After만큼 기다려 재시도, 400/401/403/404/409 등은 FAILED 격리다. 200/COMMON_200와201/COMMON_201 모두 성공 처리한다. 장애 원인 해결 뒤 같은 ID/payload를 유지하는 운영 재처리가 필요하며 공개 관리 endpoint는 없다. key/UUID/ID를 자동 교체하지 않는다.
 
 실제 BTS를 쓰려면 .env에 BTS_ENABLED=true와 발급받은 BTS_BASE_URL/BTS_SERVICE_ID/BTS_API_KEY를 설정한다. service ID를 바꿔 기존 매핑을 자동 재사용하지 않는다. 현재 실제 발급 정보가 없어 **실제 BTS 인스턴스 수신은 미검증**이며, 전용 HTTP 계약 서버로 등록·저장 후503·409·같은 body 재전송을 확인했다.
 

@@ -23,9 +23,16 @@ public class BtsClient {
             .followRedirects(HttpClient.Redirect.NEVER).build();
     public BtsClient(BtsSettings settings,JsonMapper json){this.settings=settings;this.json=json;}
     public static class DeliveryFailure extends RuntimeException {
+        public static final String RATE_LIMITED="TOO_MANY_REQUESTS";
         public final boolean retryable;
         public final String code;
-        public DeliveryFailure(String code,boolean retryable){super("BTS delivery failed: "+code);this.code=code;this.retryable=retryable;}
+        /** BTS가 요청 제한(429)으로 알려 준 대기 시간(초). 없으면 0 */
+        public final long retryAfterSeconds;
+        public DeliveryFailure(String code,boolean retryable){this(code,retryable,0);}
+        public DeliveryFailure(String code,boolean retryable,long retryAfterSeconds){
+            super("BTS delivery failed: "+code);this.code=code;this.retryable=retryable;this.retryAfterSeconds=retryAfterSeconds;
+        }
+        public boolean rateLimited(){return RATE_LIMITED.equals(code);}
     }
     public String register(DemoUser user){
         if(!settings.serviceId.equals(user.serviceId()))throw new DeliveryFailure("SERVICE_MAPPING_MISMATCH",false);
@@ -112,6 +119,11 @@ public class BtsClient {
         Map<?,?> data=exchange("PUT","/api/v1/concerts/"+URLEncoder.encode(concertId,StandardCharsets.UTF_8),body);
         if(!concertId.equals(data.get("concertId")))throw new DeliveryFailure("INVALID_BTS_RESPONSE",false);
     }
+    /** Retry-After의 초 단위 값만 쓴다(HTTP 날짜 형식이나 잘못된 값은 0 = 기본 백오프). */
+    static long retryAfter(HttpResponse<?> response){
+        return response.headers().firstValue("Retry-After").map(String::trim)
+                .filter(v->v.matches("\\d{1,6}")).map(Long::parseLong).orElse(0L);
+    }
     private Map<?,?> post(String path,String payload){return exchange("POST",path,payload);}
     private Map<?,?> exchange(String path,String payload){return exchange(payload==null?"GET":"POST",path,payload);}
     private Map<?,?> exchange(String method,String path,String payload){
@@ -124,6 +136,8 @@ public class BtsClient {
         try{response=http.send(request,HttpResponse.BodyHandlers.ofString());}
         catch(InterruptedException e){Thread.currentThread().interrupt();throw new DeliveryFailure("BTS_INTERRUPTED",true);}
         catch(IOException e){throw new DeliveryFailure("BTS_NETWORK",true);}
+        // 요청 제한은 일시적이므로 재시도한다. 앞단 프록시의 429는 본문이 JSON이 아닐 수 있어 본문보다 먼저 본다.
+        if(response.statusCode()==429)throw new DeliveryFailure(DeliveryFailure.RATE_LIMITED,true,retryAfter(response));
         Map<?,?> body;
         try{body=json.readValue(response.body(),Map.class);}
         catch(RuntimeException e){throw new DeliveryFailure("INVALID_BTS_RESPONSE",response.statusCode()>=500);}

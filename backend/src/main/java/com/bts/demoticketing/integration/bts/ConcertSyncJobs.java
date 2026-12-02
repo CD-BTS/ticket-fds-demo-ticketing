@@ -14,4 +14,12 @@ public class ConcertSyncJobs {
     public void syncConcerts(){
         try{sync.syncAll();}catch(RuntimeException e){org.slf4j.LoggerFactory.getLogger(ConcertSyncJobs.class).warn("Concert sync will retry");}
     }
+    /**
+     * 실패한 공연이 있으면 정규 주기(기본 10분)를 기다리지 않고 짧은 주기로 다시 보낸다.
+     * BTS가 막 기동해 첫 요청이 늦거나, 요청 제한·일시 장애로 실패한 경우 몇십 초 안에 회복된다.
+     */
+    @Scheduled(initialDelayString="${bts.concert-sync-retry-ms:30000}",fixedDelayString="${bts.concert-sync-retry-ms:30000}")
+    public void retryFailedConcerts(){
+        if(sync.hasPendingFailures())syncConcerts();
+    }
 }
