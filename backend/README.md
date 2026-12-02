@@ -137,7 +137,7 @@ Compose가 healthy가 된 뒤 실행한다.
 | TEST_PAYMENT_IDENTIFIERS | test-pay-shared-01,test-pay-shared-02,test-pay-shared-03 |
 | BTS_ENABLED | false. 비활성 시 네트워크 호출 없이 Outbox 보존 |
 | BTS_BASE_URL | 실제 발급 서버 origin. 원격은 HTTPS, 루프백 테스트만 HTTP |
-| BTS_ALLOW_INSECURE_HOSTS | 비어 있음(기본). 루프백이 아니어도 http를 허용할 내부 호스트 이름(쉼표 구분, 예: `bts`). 점·콜론 없는 한 단어 이름만 받으며 공개 도메인·IP는 넣을 수 없다. 같은 Docker 내부망의 BTS를 부를 때만 쓴다(#65, `deploy/` 참고) |
+| BTS_ALLOW_INSECURE_HOSTS | 비어 있음(기본). 루프백이 아니어도 http를 허용할 내부 호스트 이름(쉼표 구분, 예: `bts`). 점·콜론 없는 한 단어 이름만 받으며 공개 도메인·IP는 넣을 수 없다. 같은 Docker 내부망의 BTS를 부를 때만 쓴다(#65). 운영 배포는 BTS가 별도 서버라 비워 둔다 |
 | BTS_SERVICE_ID | 기본 demo-ticketing은 로컬 namespace. 실제 발급 서비스 ID를 사용자 생성 전에 설정 |
 | BTS_API_KEY | 서버 전용 원문 비밀, .env/런타임에서만 관리 |
 | DEMO_JOBS_ENABLED | true. 만료 정리와 Outbox 작업 활성화 |

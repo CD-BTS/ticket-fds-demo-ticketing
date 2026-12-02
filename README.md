@@ -10,7 +10,7 @@ npm run dev      # http://localhost:5173
 npm run build
 ```
 
-서버 배포(Demo·BTS·AI를 함께 띄우는 Docker Compose 구성)는 [deploy/README.md](deploy/README.md)를 참고합니다.
+서버 배포(Demo만 띄우는 Docker Compose 구성)는 [deploy/README.md](deploy/README.md)를 참고합니다. BTS·AI·관리자 화면은 별도 서버에 [ticket-fds-admin `deploy/`](https://github.com/CD-BTS/ticket-fds-admin/tree/dev/deploy)로 배포합니다.
 
 ## 화면
 | 경로 | 화면 |
